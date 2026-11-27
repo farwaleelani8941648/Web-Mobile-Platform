@@ -1,0 +1,48 @@
+# Git
+.git
+.gitignore
+.gitlab-ci.yml
+
+# Documentation
+README.md
+*.md
+
+# CI/CD
+.gitlab-ci.yml
+
+# IDE
+.vscode
+.idea
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+npm-debug.log*
+
+# Environment files (will be set in docker-compose)
+.env
+.env.local
+.env.*.local
+
+# Test files
+**/tests
+**/test
+**/*.test.ts
+**/*.test.tsx
+**/*.spec.ts
+**/*.spec.tsx
+coverage
+
+# Build artifacts (will be built in Docker)
+dist
+build
+node_modules
+
+# Entrypoint script (will be copied in Dockerfile)
+!backend-entrypoint.sh
+

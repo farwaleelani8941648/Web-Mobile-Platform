@@ -1,0 +1,71 @@
+
+# Environment variables and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.jks
+*.keystore
+**/key.properties
+**/local.properties
+
+# Node.js
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.angular/
+.next/
+.nuxt/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+
+# Java and Gradle
+target/
+.gradle/
+*.class
+
+# Flutter and Dart
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+
+# .NET
+bin/
+obj/
+*.user
+
+# Build and generated files
+build/
+dist/
+out/
+coverage/
+
+# Local databases
+*.db
+*.sqlite
+*.sqlite3
+
+# IDE configuration
+.idea/
+.vscode/
+.vs/
+*.iml
+
+# Operating system files
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Logs and temporary files
+*.log
+*.tmp
+*.bak

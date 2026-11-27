@@ -1,0 +1,36 @@
+# Frontend Dockerfile
+# Base image with source code - builds at container startup
+# This allows the same image to be used with different backend URLs via VITE_API_URL
+
+FROM node:20-alpine
+
+WORKDIR /app
+
+# Install dependencies needed for build and runtime
+RUN apk add --no-cache nginx wget
+
+# Copy package files
+COPY frontend/package*.json ./
+
+# Install dependencies (but don't build yet)
+RUN npm ci
+
+# Copy source code and config files
+COPY frontend/ ./
+
+# Copy custom nginx configuration
+# Note: Alpine nginx uses /etc/nginx/http.d/ for server blocks (inside http context)
+# /etc/nginx/conf.d/ is included in root context (before http block)
+RUN mkdir -p /etc/nginx/http.d
+COPY nginx.conf /etc/nginx/http.d/default.conf
+
+# Copy entrypoint script that builds at startup
+COPY frontend-entrypoint.sh /usr/local/bin/frontend-entrypoint.sh
+RUN chmod +x /usr/local/bin/frontend-entrypoint.sh
+
+# Expose port
+EXPOSE 80
+
+# Use entrypoint script to build with VITE_API_URL from environment, then start nginx
+ENTRYPOINT ["/usr/local/bin/frontend-entrypoint.sh"]
+

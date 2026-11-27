@@ -1,0 +1,66 @@
+# Backend Dockerfile
+# Base image for running the backend server
+# Environment variables will be set in docker-compose
+
+FROM node:20-alpine AS builder
+
+WORKDIR /app
+
+# Install build dependencies
+RUN apk add --no-cache openssl
+
+# Copy package files
+COPY backend/package*.json ./
+COPY backend/prisma ./prisma
+
+# Install all dependencies (including dev dependencies for building)
+RUN npm ci
+
+# Copy source code
+COPY backend/src ./src
+COPY backend/tsconfig.json ./
+COPY backend/tsconfig.*.json ./
+
+# Generate Prisma client
+RUN npx prisma generate
+
+# Build TypeScript
+RUN npm run build
+
+# Production stage
+FROM node:20-alpine
+
+WORKDIR /app
+
+# Install runtime dependencies (including netcat for database health check)
+RUN apk add --no-cache openssl netcat-openbsd
+
+# Copy package files for production dependencies only
+COPY backend/package*.json ./
+COPY backend/prisma ./prisma
+
+# Install production dependencies only (but include tsx for seed script)
+RUN npm ci --only=production && \
+    npm install --save-dev tsx && \
+    npm cache clean --force
+
+# Copy built application from builder
+COPY --from=builder /app/dist ./dist
+COPY --from=builder /app/generated ./generated
+
+# Copy seed file (needed for seeding)
+COPY backend/prisma/seed.ts ./prisma/seed.ts
+
+# Generate Prisma client in production (needed for runtime)
+RUN npx prisma generate
+
+# Copy entrypoint script
+COPY backend-entrypoint.sh /usr/local/bin/backend-entrypoint.sh
+RUN chmod +x /usr/local/bin/backend-entrypoint.sh
+
+# Expose port (will be overridden in docker-compose if needed)
+EXPOSE 3000
+
+# Use entrypoint script that runs seed before starting
+ENTRYPOINT ["/usr/local/bin/backend-entrypoint.sh"]
+

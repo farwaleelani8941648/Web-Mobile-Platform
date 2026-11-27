@@ -1,0 +1,373 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+enum TraitCategory {
+  SKIN
+  HAIR
+  BEARD_MUSTACHE
+  EYEBROW
+  EYES
+  LIPS
+  ACCESSORY
+  SHIRT
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String?   @unique
+  password      String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  role          String    @default("user")
+  emailVerified Boolean   @default(false)
+  deleted       Boolean   @default(false)
+  suspended     Boolean   @default(false)
+  image         String?
+  activeAvatarId Int?
+
+  sessions        Session[]
+  accounts        Account[]
+  booksAuthored   Book[]               @relation("AuthorBooks")
+  bookEdits       BookEdit[]
+  userReadings    UserReading[]
+  collections     Collection[]
+  editorContracts PublishingContract[] @relation("ContractEditor")
+  authorContracts PublishingContract[] @relation("ContractAuthor")
+  avatars         Avatar[]             @relation("Avatar_user")
+  activeAvatar    Avatar?              @relation("ActiveAvatar", fields: [activeAvatarId], references: [id], onDelete: SetNull)
+  gameScores      GameScore[]
+
+  @@map("user")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("session")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@map("verification")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@map("account")
+}
+
+model Collection {
+  id        String   @id @default(uuid())
+  name      String
+  minAge    Int?
+  genre     String?
+  imageUrl  String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  authorId  String
+  author    User     @relation(fields: [authorId], references: [id])
+  books     Book[]   @relation("BookToCollection")
+}
+
+model PublishingContract {
+  id        String   @id @default(cuid())
+  status    String   @default("PENDING")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  editorId  String
+  authorId  String
+  author    User     @relation("ContractAuthor", fields: [authorId], references: [id])
+  editor    User     @relation("ContractEditor", fields: [editorId], references: [id])
+
+  @@unique([editorId, authorId])
+  @@map("publishing_contract")
+}
+
+model Book {
+  id             Int            @id @default(autoincrement())
+  name           String?
+  minReadingAge  Int?
+  authorId       String
+  imageUrl       String?
+  isPlayable     Boolean        @default(false)
+  status         String         @default("DRAFT")
+  author         User           @relation("AuthorBooks", fields: [authorId], references: [id])
+  bookActivities BookActivity[]
+  bookEdits      BookEdit[]
+  pages          Page[]
+  userReadings   UserReading[]
+  collections    Collection[]   @relation("BookToCollection")
+}
+
+model BookActivity {
+  id        Int       @id @default(autoincrement())
+  log       String?
+  createdAt DateTime? @default(now())
+  bookId    Int
+  book      Book      @relation(fields: [bookId], references: [id])
+}
+
+model BookEdit {
+  userId String
+  bookId Int
+  book   Book   @relation(fields: [bookId], references: [id])
+  user   User   @relation(fields: [userId], references: [id])
+
+  @@id([userId, bookId])
+}
+
+model Character {
+  id          Int      @id @default(autoincrement())
+  key         String   @unique
+  label       String
+  description String?
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  avatars     Avatar[] @relation("Avatar_character")
+}
+
+model GameScore {
+  id        Int      @id @default(autoincrement())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  pageId    Int
+  page      Page     @relation(fields: [pageId], references: [id])
+  gameType  String
+  score     Int
+  xpEarned  Int
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([pageId])
+  @@map("game_score")
+}
+
+model Page {
+  id         Int         @id @default(autoincrement())
+  content    String?
+  index      Int
+  bookId     Int
+  gameId     Int?
+  gameType   String?
+  gameXP     Int?
+  imageUrl   String?
+  book       Book        @relation(fields: [bookId], references: [id])
+  prevLinks  PageLink[]  @relation("PageLink_next_page_idToPage")
+  nextLinks  PageLink[]  @relation("PageLink_page_idToPage")
+  gameScores GameScore[]
+}
+
+model PageLink {
+  pageId          Int
+  nextPageId      Int
+  choice          String
+  xp              Int
+  nextPage        Page            @relation("PageLink_next_page_idToPage", fields: [nextPageId], references: [id], onDelete: Cascade)
+  page            Page            @relation("PageLink_page_idToPage", fields: [pageId], references: [id], onDelete: Cascade)
+  requiredClasses PageLinkClass[]
+
+  @@id([pageId, nextPageId])
+}
+
+model PageLinkClass {
+  id         Int      @id @default(autoincrement())
+  pageId     Int
+  nextPageId Int
+  className  String
+  pageLink   PageLink @relation(fields: [pageId, nextPageId], references: [pageId, nextPageId], onDelete: Cascade)
+
+  @@unique([pageId, nextPageId, className])
+}
+
+model UserReading {
+  userId       String
+  bookId       Int
+  readingState Int?
+  completed    Boolean @default(false)
+  book         Book    @relation(fields: [bookId], references: [id])
+  user         User    @relation(fields: [userId], references: [id])
+
+  @@id([userId, bookId])
+}
+
+model TraitAsset {
+  id         Int           @id @default(autoincrement())
+  category   TraitCategory
+  key        String
+  label      String
+  genderGate Gender?
+  collection String        @default("avataaars")
+  isDefault  Boolean       @default(false)
+  active     Boolean       @default(true)
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+
+  avatarSkin      Avatar[] @relation("Avatar_skinAsset")
+  avatarHair      Avatar[] @relation("Avatar_hairAsset")
+  avatarBeard     Avatar[] @relation("Avatar_beardAsset")
+  avatarEyebrow   Avatar[] @relation("Avatar_eyebrowAsset")
+  avatarEyes      Avatar[] @relation("Avatar_eyesAsset")
+  avatarLips      Avatar[] @relation("Avatar_lipsAsset")
+  avatarAccessory Avatar[] @relation("Avatar_accessoryAsset")
+  avatarShirt     Avatar[] @relation("Avatar_shirtAsset")
+
+  @@unique([category, key])
+  @@index([category, key])
+  @@index([category, active])
+}
+
+model TraitColor {
+  id       Int           @id @default(autoincrement())
+  category TraitCategory
+  hex      String
+  label    String
+  order    Int           @default(0)
+  active   Boolean       @default(true)
+
+  avatarSkinColor      Avatar[] @relation("Avatar_skinColor")
+  avatarHairColor      Avatar[] @relation("Avatar_hairColor")
+  avatarBeardColor     Avatar[] @relation("Avatar_beardColor")
+  avatarEyebrowColor   Avatar[] @relation("Avatar_eyebrowColor")
+  avatarEyesColor      Avatar[] @relation("Avatar_eyesColor")
+  avatarLipsColor      Avatar[] @relation("Avatar_lipsColor")
+  avatarAccessoryColor Avatar[] @relation("Avatar_accessoryColor")
+  avatarShirtColor     Avatar[] @relation("Avatar_shirtColor")
+
+  @@unique([category, hex])
+  @@index([category, active, order])
+}
+
+model AvatarPreset {
+  id               Int      @id @default(autoincrement())
+  name             String
+  gender           Gender
+  skinAssetId      Int?
+  skinColorId      Int?
+  hairAssetId      Int?
+  hairColorId      Int?
+  beardAssetId     Int?
+  beardColorId     Int?
+  eyebrowAssetId   Int?
+  eyebrowColorId   Int?
+  eyesAssetId      Int?
+  eyesColorId      Int?
+  lipsAssetId      Int?
+  lipsColorId      Int?
+  accessoryAssetId Int?
+  accessoryColorId Int?
+  shirtAssetId     Int?
+  shirtColorId     Int?
+  shirtPrintKey    String?
+  active           Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}
+
+model Avatar {
+  id       Int     @id @default(autoincrement())
+  userId   String
+  isActive Boolean @default(false)
+
+  avatarName String
+  gender     Gender
+  xp         Int    @default(0)
+
+  characterId Int?
+  character   Character? @relation("Avatar_character", fields: [characterId], references: [id], onDelete: SetNull)
+
+  skinAssetId      Int?
+  skinColorId      Int?
+  hairAssetId      Int?
+  hairColorId      Int?
+  beardAssetId     Int?
+  beardColorId     Int?
+  eyebrowAssetId   Int?
+  eyebrowColorId   Int?
+  eyesAssetId      Int?
+  eyesColorId      Int?
+  lipsAssetId      Int?
+  lipsColorId      Int?
+  accessoryAssetId Int?
+  accessoryColorId Int?
+  shirtAssetId     Int?
+  shirtColorId     Int?
+  shirtPrintKey    String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation("Avatar_user", fields: [userId], references: [id])
+
+  skinAsset      TraitAsset? @relation("Avatar_skinAsset", fields: [skinAssetId], references: [id], onDelete: SetNull)
+  skinColor      TraitColor? @relation("Avatar_skinColor", fields: [skinColorId], references: [id], onDelete: SetNull)
+  hairAsset      TraitAsset? @relation("Avatar_hairAsset", fields: [hairAssetId], references: [id], onDelete: SetNull)
+  hairColor      TraitColor? @relation("Avatar_hairColor", fields: [hairColorId], references: [id], onDelete: SetNull)
+  beardAsset     TraitAsset? @relation("Avatar_beardAsset", fields: [beardAssetId], references: [id], onDelete: SetNull)
+  beardColor     TraitColor? @relation("Avatar_beardColor", fields: [beardColorId], references: [id], onDelete: SetNull)
+  eyebrowAsset   TraitAsset? @relation("Avatar_eyebrowAsset", fields: [eyebrowAssetId], references: [id], onDelete: SetNull)
+  eyebrowColor   TraitColor? @relation("Avatar_eyebrowColor", fields: [eyebrowColorId], references: [id], onDelete: SetNull)
+  eyesAsset      TraitAsset? @relation("Avatar_eyesAsset", fields: [eyesAssetId], references: [id], onDelete: SetNull)
+  eyesColor      TraitColor? @relation("Avatar_eyesColor", fields: [eyesColorId], references: [id], onDelete: SetNull)
+  lipsAsset      TraitAsset? @relation("Avatar_lipsAsset", fields: [lipsAssetId], references: [id], onDelete: SetNull)
+  lipsColor      TraitColor? @relation("Avatar_lipsColor", fields: [lipsColorId], references: [id], onDelete: SetNull)
+  accessoryAsset TraitAsset? @relation("Avatar_accessoryAsset", fields: [accessoryAssetId], references: [id], onDelete: SetNull)
+  accessoryColor TraitColor? @relation("Avatar_accessoryColor", fields: [accessoryColorId], references: [id], onDelete: SetNull)
+  shirtAsset     TraitAsset? @relation("Avatar_shirtAsset", fields: [shirtAssetId], references: [id], onDelete: SetNull)
+  shirtColor     TraitColor? @relation("Avatar_shirtColor", fields: [shirtColorId], references: [id], onDelete: SetNull)
+
+  activeUsers User[] @relation("ActiveAvatar")
+
+  @@index([userId, isActive])
+  @@index([skinAssetId])
+  @@index([hairAssetId])
+  @@index([beardAssetId])
+  @@index([eyebrowAssetId])
+  @@index([eyesAssetId])
+  @@index([lipsAssetId])
+  @@index([accessoryAssetId])
+  @@index([shirtAssetId])
+  @@index([characterId])
+}

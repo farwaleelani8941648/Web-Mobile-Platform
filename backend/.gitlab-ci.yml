@@ -1,0 +1,78 @@
+image: node:20
+
+stages:
+  - setup
+  - test
+
+variables:
+  NODE_ENV: test
+
+cache:
+  key:
+    files:
+      - package-lock.json
+  paths:
+    - node_modules/
+  policy: pull
+
+# --- STAGE 1 : SETUP ---
+install_dependencies:
+  stage: setup
+  script:
+    - npm ci
+  cache:
+    key:
+      files:
+        - package-lock.json
+    paths:
+      - node_modules/
+    policy: pull-push
+  only:
+    - merge_requests
+    - main
+
+# --- STAGE 2 : TESTS (En parallèle) ---
+test_admin:
+  stage: test
+  script:
+    - npx vitest run tests/routes/Admin
+  needs: ["install_dependencies"]
+  only:
+    - merge_requests
+    - main
+
+test_books:
+  stage: test
+  script:
+    - npx vitest run tests/routes/Books
+  needs: ["install_dependencies"]
+  only:
+    - merge_requests
+    - main
+
+test_author:
+  stage: test
+  script:
+    - npx vitest run tests/routes/Author
+  needs: ["install_dependencies"]
+  only:
+    - merge_requests
+    - main
+
+test_Collection:
+  stage: test
+  script:
+    - npx vitest run tests/routes/Collection
+  needs: ["install_dependencies"]
+  only:
+    - merge_requests
+    - main
+
+test_Other:
+  stage: test
+  script:
+    - npx vitest run tests/routes/Other
+  needs: ["install_dependencies"]
+  only:
+    - merge_requests
+    - main

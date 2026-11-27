@@ -1,0 +1,13 @@
+<svg width="100" height="100" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="100" height="100" rx="20" fill="#aec4e3"/>
+  
+  <path d="M20 35C20 31.6863 22.6863 29 26 29H50V71H26C22.6863 71 20 68.3137 20 65V35Z" fill="#4b6383"/>
+  <path d="M80 35C80 31.6863 77.3137 29 74 29H50V71H74C77.3137 71 80 68.3137 80 65V35Z" fill="#2e4063"/>
+  
+  <rect x="28" y="38" width="14" height="4" rx="2" fill="#8aa1bf"/>
+  <rect x="28" y="48" width="14" height="4" rx="2" fill="#8aa1bf"/>
+  <rect x="58" y="38" width="14" height="4" rx="2" fill="#8aa1bf"/>
+  <rect x="58" y="48" width="14" height="4" rx="2" fill="#8aa1bf"/>
+  
+  <path d="M62 25V45L68 41L74 45V25H62Z" fill="#8aa1bf"/>
+</svg>

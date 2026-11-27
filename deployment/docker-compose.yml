@@ -1,0 +1,95 @@
+# Production docker-compose file with Nginx reverse proxy
+# All traffic goes through nginx on port 80
+# /api and /img routes → backend
+# All other routes → frontend
+
+services:
+  # PostgreSQL Database
+  db:
+    image: postgres:16
+    restart: always
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-mydb}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Backend Service (internal only - accessed via nginx)
+  backend:
+    image: ${BACKEND_IMAGE:-registry.gitlab.com/your-group/webmobile_deploy/backend-base:main}
+    restart: always
+    environment:
+      - PORT=3000
+      - NODE_ENV=production
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@db:5432/${POSTGRES_DB:-mydb}
+      - BETTER_AUTH_SECRET=${BETTER_AUTH_SECRET}
+      # Must be the nginx URL (same as APP_BASE_URL), not backend:3000
+      # Should use https:// since nginx now serves HTTPS only
+      - BETTER_AUTH_URL=${BETTER_AUTH_URL:-${APP_BASE_URL:-https://localhost}}
+      - FRONTEND_ORIGIN=${FRONTEND_ORIGIN:-*}
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      # Persist images directory to prevent data loss on container recreation
+      - images_data:/app/src/img
+    # Entrypoint script will run migrations and seed before starting
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:3000/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s  # Give time for seed to complete
+
+  # Frontend Service (internal only - accessed via nginx)
+  frontend:
+    image: ${FRONTEND_IMAGE:-registry.gitlab.com/your-group/webmobile_deploy/frontend-base:main}
+    restart: always
+    environment:
+      # API URL used to build frontend at container startup
+      # Empty string = relative URLs (recommended - uses same origin as nginx)
+      # Or set to APP_BASE_URL if absolute URLs needed (must match nginx URL)
+      - VITE_API_URL=${VITE_API_URL:-}
+    depends_on:
+      - backend
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:80/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 120s  # Give time for build to complete at startup (npm build can take 60-90s)
+
+  # Nginx Reverse Proxy (exposed to the internet)
+  nginx:
+    build:
+      context: .
+      dockerfile: Dockerfile.nginx-proxy
+    restart: always
+    ports:
+      - "${NGINX_HTTP_PORT:-80}:80"   # HTTP redirect to HTTPS
+      - "${NGINX_HTTPS_PORT:-443}:443" # HTTPS (SSL)
+    volumes:
+      # Mount SSL certificates from host
+      - "${SSL_CERT_PATH:-./ssl/cert.pem}:/etc/nginx/ssl/cert.pem:ro"
+      - "${SSL_KEY_PATH:-./ssl/key.pem}:/etc/nginx/ssl/key.pem:ro"
+    depends_on:
+      backend:
+        condition: service_healthy
+      frontend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "https://localhost:443/health", "--no-check-certificate"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+volumes:
+  postgres_data:
+  images_data:
+

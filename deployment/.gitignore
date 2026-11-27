@@ -1,0 +1,25 @@
+# Temporary directories created during CI/CD
+backend/
+frontend/
+
+# Docker build context
+*.log
+*.tmp
+
+# Environment files
+.env
+.env.local
+.env.*.local
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# SSL certificates
+ssl/*.pem
